@@ -266,6 +266,13 @@ final class MPVPlayerBridgeImpl: NSObject, NuvioPlayerBridge {
     func getMediaInfoJson() -> String { playerVC?.getMediaInfoJson() ?? "{}" }
     func getProperty(name: String) -> String { playerVC?.getString(name) ?? "" }
 
+    func releaseForExit() {
+        guard let playerVC, !playerVC.isPictureInPictureActive() else { return }
+        InAppLogBridge.shared.info(tag: "MPV/iOS", message: "Releasing the player before leaving it")
+        playerVC.systemControlHandler = nil
+        playerVC.destroyPlayer()
+    }
+
     func destroy() {
         playerVC?.systemControlHandler = nil
         playerVC?.destroyPlayer()
@@ -487,6 +494,7 @@ final class MPVPlayerViewController: UIViewController {
     private var lastAudioOutput: String?
     private var nightModeEnabled = false
     private var nightModeFilter: (filter: String, label: String)?
+    private var isNightModeFilterAttached = false
     private var lastResizeMode: Int?
     private var lastVideoZoom: Double?
     private var lastSubtitleDelayMs: Int?
@@ -498,6 +506,7 @@ final class MPVPlayerViewController: UIViewController {
     private var isDeviceLossRecoveryPending = false
     private var hasGivenUpOnDeviceLossRecovery = false
     private var isPlayerDestroyed = false
+    private var softwareDecodeMemoryLimitsApplied = false
     private var deviceLossRecoveryAttempts = 0
     private var lastDeviceLossRecoveryTime: CFTimeInterval = 0
     private var deviceLossDetectedAt: CFTimeInterval = 0
@@ -902,7 +911,6 @@ final class MPVPlayerViewController: UIViewController {
         setSetupOption("vulkan-queue-count", "1")
         setSetupOption("vulkan-async-compute", "no")
         setSetupOption("vulkan-async-transfer", "no")
-        setSetupOption("vulkan-disable-interop", "yes")
         setSetupOption("video-rotate", "no")
         setSetupOption("subs-match-os-language", "yes")
         setSetupOption("subs-fallback", "yes")
@@ -922,6 +930,7 @@ final class MPVPlayerViewController: UIViewController {
         setSetupOption("demuxer-lavf-o", Self.baseDemuxerLavfOptions)
 
         checkError(mpv_initialize(mpv))
+        isNightModeFilterAttached = false
         applyNightModeFilter()
 
         mpv_observe_property(mpv, 0, "pause", MPV_FORMAT_FLAG)
@@ -1744,9 +1753,13 @@ final class MPVPlayerViewController: UIViewController {
 
     private func applyNightModeFilter() {
         guard mpv != nil, let nightModeFilter, Self.nightModeSupported else { return }
-        command("af", args: ["remove", nightModeFilter.label], checkForErrors: false)
+        if isNightModeFilterAttached {
+            command("af", args: ["remove", nightModeFilter.label], checkForErrors: false)
+            isNightModeFilterAttached = false
+        }
         if nightModeEnabled {
             command("af", args: ["add", nightModeFilter.filter])
+            isNightModeFilterAttached = true
         }
         InAppLogBridge.shared.info(tag: "MPV/iOS", message: "night mode \(nightModeEnabled ? "on" : "off")")
     }
@@ -2810,6 +2823,7 @@ final class MPVPlayerViewController: UIViewController {
                     }
                 case MPV_EVENT_PLAYBACK_RESTART:
                     DispatchQueue.main.async {
+                        self.applySoftwareDecodeMemoryLimitsIfNeeded()
                         self.updateState()
                         if !self.isEmbeddedPreviewMode {
                             self.publishNowPlayingForPlaybackSession()
@@ -2929,6 +2943,18 @@ final class MPVPlayerViewController: UIViewController {
             var data = CInt(flag ? 1 : 0)  // MPV_FORMAT_FLAG is a C int
             mpv_set_property(ctx, name, MPV_FORMAT_FLAG, &data)
         }
+    }
+
+    private func applySoftwareDecodeMemoryLimitsIfNeeded() {
+        guard mpv != nil, !isPlayerDestroyed, !softwareDecodeMemoryLimitsApplied, !Self.isMemoryConstrained else { return }
+        let codec = getString("current-tracks/video/codec") ?? ""
+        guard !codec.isEmpty, !getFlag("current-tracks/video/image") else { return }
+        let hwdec = getString("hwdec-current") ?? ""
+        guard hwdec.isEmpty || hwdec == "no" else { return }
+        softwareDecodeMemoryLimitsApplied = true
+        setStringProperty("demuxer-max-bytes", "\(Self.constrainedDemuxerMaxBytes)")
+        setStringProperty("demuxer-max-back-bytes", "\(Self.constrainedDemuxerMaxBackBytes)")
+        InAppLogBridge.shared.info(tag: "MPV/iOS", message: "Software decoding \(codec), using the smaller demuxer cache")
     }
 
     func setStringProperty(_ name: String, _ value: String) {

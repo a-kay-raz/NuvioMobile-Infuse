@@ -131,7 +131,11 @@ object HomeRepository {
         preloadedSnapshot = HomeSnapshotStore.load(profileKey)
     }
 
-    fun refresh(addons: List<ManagedAddon>, force: Boolean = false) {
+    fun refresh(
+        addons: List<ManagedAddon>,
+        force: Boolean = false,
+        definitions: List<HomeCatalogDefinition>? = null,
+    ) {
         HomeCatalogSettingsRepository.snapshot()
         restoreSelectedCloudStreamProvider()
         CloudStreamRepository.initialize()
@@ -159,7 +163,7 @@ object HomeRepository {
         }
         val activeAddons = addons.enabledAddons()
         lastRefreshAddonSignature = buildAddonCatalogRefreshSignature(addons)
-        val requests = buildHomeCatalogDefinitions(activeAddons)
+        val requests = definitions ?: buildHomeCatalogDefinitions(activeAddons)
         currentDefinitions = requests
         val requestCacheKeys = requests.mapTo(mutableSetOf(), HomeCatalogDefinition::cacheKey)
         cachedSections = cachedSections.filterKeys(requestCacheKeys::contains)

@@ -1,5 +1,8 @@
 package com.nuvio.app.features.home.components
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import com.nuvio.app.features.watchprogress.ContinueWatchingCardDisplayRepository
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -720,6 +723,9 @@ private fun ContinueWatchingCard(
     val badgeText = continueWatchingCardBadgeText(item = item, airDateText = airDateText)
     val backgroundColor = MaterialTheme.colorScheme.background
     val badgeBackground = continueWatchingBadgeBackground(item)
+    val cardDisplay by ContinueWatchingCardDisplayRepository.uiState.collectAsState()
+    LaunchedEffect(Unit) { ContinueWatchingCardDisplayRepository.ensureLoaded() }
+    val showCardText = cardDisplay.showTitle
 
     Box(
         modifier = Modifier
@@ -752,6 +758,7 @@ private fun ContinueWatchingCard(
                     .then(if (shouldBlurArtwork) Modifier.blur(18.dp) else Modifier)
                     .drawWithContent {
                         drawContent()
+                        if (!showCardText) return@drawWithContent
 
                         val startY = size.height * 0.45f
                         val gradient = Brush.verticalGradient(
@@ -782,7 +789,7 @@ private fun ContinueWatchingCard(
                     .padding(if (item.shufflePlayback) PaddingValues(start = 44.dp, top = cardMetrics.badgeInset) else PaddingValues(cardMetrics.badgeInset)),
             )
         }
-        Column(
+        if (showCardText) Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(cardMetrics.contentPadding),
@@ -823,7 +830,7 @@ private fun ContinueWatchingCard(
                 )
             }
         }
-        Box(
+        if (cardDisplay.showStatusBadge) Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(cardMetrics.badgeInset)
@@ -1058,6 +1065,7 @@ private fun ContinueWatchingPosterCard(
 ) {
     val cornerRadius = rememberPosterCardStyleUiState().cornerRadiusDp.dp
     val imageUrl = item.continueWatchingPosterArtworkUrl(useEpisodeThumbnails)
+    val showStatusBadge = ContinueWatchingCardDisplayRepository.uiState.collectAsState().value.showStatusBadge
     Column(
         modifier = Modifier.width(layout.posterCardWidth),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1109,7 +1117,7 @@ private fun ContinueWatchingPosterCard(
                         .padding(if (item.shufflePlayback) PaddingValues(start = 44.dp, top = 8.dp) else PaddingValues(8.dp)),
                 )
             }
-            if (item.progressFraction <= 0f && item.seasonNumber != null && item.episodeNumber != null) {
+            if (showStatusBadge && item.progressFraction <= 0f && item.seasonNumber != null && item.episodeNumber != null) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)

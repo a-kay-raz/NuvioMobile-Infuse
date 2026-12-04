@@ -1128,7 +1128,7 @@ private fun NuvioEnhancedSettingsPageContent(
             state = appIconState,
             onSelected = { icon ->
                 appIconScope.launch {
-                    AppIconRepository.select(icon)
+                    AppIconRepository.selectAndCloseIfNeeded(icon)
                 }
             },
             onDismiss = {

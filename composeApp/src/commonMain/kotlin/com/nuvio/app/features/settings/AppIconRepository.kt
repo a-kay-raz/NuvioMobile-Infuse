@@ -2,11 +2,13 @@ package com.nuvio.app.features.settings
 
 import com.nuvio.app.core.sync.AppForegroundMonitor
 import com.nuvio.app.core.sync.AppVisibility
+import com.nuvio.app.core.ui.platformExitApp
 import com.nuvio.app.features.membership.MemberAccess
 import com.nuvio.app.features.membership.MemberAccessRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +23,8 @@ internal data class AppIconSettingsState(
 )
 
 internal object AppIconRepository {
+    private const val ICON_CHANGE_EXIT_DELAY_MS = 400L
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val _state = MutableStateFlow(AppIconSettingsState())
     val state: StateFlow<AppIconSettingsState> = _state.asStateFlow()
@@ -40,10 +44,10 @@ internal object AppIconRepository {
         scope.launch { revertWhenEntitlementLost() }
     }
 
-    suspend fun select(icon: AppIconOption) {
+    suspend fun select(icon: AppIconOption): Boolean {
         ensureLoaded()
         val current = _state.value
-        if (current.pending != null || current.selected == icon) return
+        if (current.pending != null || current.selected == icon) return false
 
         _state.value = current.copy(
             pending = icon,
@@ -59,6 +63,17 @@ internal object AppIconRepository {
         } else {
             current.copy(changeFailed = true)
         }
+        return changed
+    }
+
+    suspend fun selectAndCloseIfNeeded(icon: AppIconOption) {
+        if (!select(icon)) return
+        if (!AppIconPlatform.requiresCloseConfirmation) return
+        // The confirmation promises the app will close, and the launcher only
+        // refreshes the icon once this process is gone — DONT_KILL_APP alone
+        // left the old icon showing. The delay lets the saved selection flush.
+        delay(ICON_CHANGE_EXIT_DELAY_MS)
+        platformExitApp()
     }
 
     fun clearFailure() {

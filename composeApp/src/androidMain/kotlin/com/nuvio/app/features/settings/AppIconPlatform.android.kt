@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import com.nuvio.app.core.logging.InAppLogger
 
 internal actual object AppIconPlatform {
     actual val requiresCloseConfirmation: Boolean = true
@@ -93,38 +94,51 @@ internal actual object AppIconPlatform {
     }
 
     actual suspend fun activateIcon(name: String?): Boolean {
-        val appContext = context ?: return false
-        val selectedClass = launcherComponents.firstOrNull { it.first == name }?.second ?: return false
+        val appContext = context ?: run {
+            InAppLogger.error("AppIcon", "activateIcon failed: AppIconPlatform not initialized")
+            return false
+        }
+        val selectedClass = launcherComponents.firstOrNull { it.first == name }?.second ?: run {
+            InAppLogger.error("AppIcon", "activateIcon failed: no launcher component for name=$name")
+            return false
+        }
         val packageManager = appContext.packageManager
+        val states = launcherComponents.map { (_, className) ->
+            className to if (className == selectedClass) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            } else {
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            }
+        }
 
-        return runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val batchResult = runCatching {
                 packageManager.setComponentEnabledSettings(
-                    launcherComponents.map { (_, className) ->
+                    states.map { (className, state) ->
                         PackageManager.ComponentEnabledSetting(
                             component(appContext, className),
-                            if (className == selectedClass) {
-                                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                            } else {
-                                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-                            },
+                            state,
                             PackageManager.DONT_KILL_APP,
                         )
                     },
                 )
-            } else {
-                launcherComponents.forEach { (_, className) ->
-                    packageManager.setComponentEnabledSetting(
-                        component(appContext, className),
-                        if (className == selectedClass) {
-                            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                        } else {
-                            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-                        },
-                        PackageManager.DONT_KILL_APP,
-                    )
-                }
             }
+            if (batchResult.isSuccess) return true
+            val batchError = batchResult.exceptionOrNull()
+                ?.let(InAppLogger::throwableSummary) ?: "unknown error"
+            InAppLogger.error("AppIcon", "activateIcon batch failed for $name: $batchError; retrying one by one")
+        }
+
+        return runCatching {
+            states.forEach { (className, state) ->
+                packageManager.setComponentEnabledSetting(
+                    component(appContext, className),
+                    state,
+                    PackageManager.DONT_KILL_APP,
+                )
+            }
+        }.onFailure {
+            InAppLogger.error("AppIcon", "activateIcon one-by-one failed for $name: ${InAppLogger.throwableSummary(it)}")
         }.isSuccess
     }
 

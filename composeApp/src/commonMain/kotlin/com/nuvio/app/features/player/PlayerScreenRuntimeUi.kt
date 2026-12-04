@@ -358,7 +358,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     discPlaybackEnabled = !isLiveTvPlayback && !parentMetaType.equals("live", ignoreCase = true),
                     liveStream = isLiveTvPlayback,
                     controlsVisible = playerSettingsUiState.liftSubtitlesWithControls &&
-                        controlsVisible && !playerControlsLocked && !isInPip && fold == null,
+                        controlsVisible && !playerControlsLocked && !isInPip,
                     onInitialPositionHandled = { key, handled ->
                         if (active.value && playbackKey == activePlaybackKey && key == currentInitialPositionRequestKey()) {
                             initialSeekApplied = handled

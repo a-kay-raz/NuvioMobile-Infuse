@@ -25,3 +25,4 @@ class AppIconGear : MainActivity()
 class AppIconChrome : MainActivity()
 
 class AppIconAurora : MainActivity()
+class AppIconGold : MainActivity()

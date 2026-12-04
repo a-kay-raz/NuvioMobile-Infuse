@@ -1,15 +1,17 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.features.profiles.ProfileRepository
 import kotlinx.serialization.json.JsonObject
 
 internal expect object ThemeSettingsStorage {
-    fun loadSelectedTheme(): String?
+    fun loadSelectedTheme(profileId: Int = ProfileRepository.activeProfileId): String?
     fun saveSelectedTheme(themeName: String)
     fun loadCustomThemeFirstColor(): String?
     fun saveCustomThemeFirstColor(colorName: String)
     fun loadCustomThemeSecondColor(): String?
     fun saveCustomThemeSecondColor(colorName: String)
     fun loadCustomThemeColors(): String?
+    fun loadCustomThemeColors(profileId: Int = ProfileRepository.activeProfileId): String?
     fun saveCustomThemeColors(colors: String)
     fun loadAmoledEnabled(): Boolean?
     fun saveAmoledEnabled(enabled: Boolean)

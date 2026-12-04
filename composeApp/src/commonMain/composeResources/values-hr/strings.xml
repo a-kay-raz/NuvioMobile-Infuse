@@ -65,8 +65,6 @@
     <string name="addons_modal_failure_title">Instalacija nije uspjela</string>
     <string name="addons_modal_success_message">%1$s je uspješno provjeren i dodan.</string>
     <string name="addons_modal_success_title">Dodatak je instaliran</string>
-    <string name="addons_move_down">Pomakni dodatak dolje</string>
-    <string name="addons_move_up">Pomakni dodatak gore</string>
     <string name="addons_overview_active">Aktivno</string>
     <string name="addons_overview_addons">Dodaci</string>
     <string name="addons_overview_catalogs">Katalozi</string>
@@ -450,7 +448,6 @@
     <string name="compose_player_panel_streams">Streamovi</string>
     <string name="compose_player_playback_error">Pogreška pri reprodukciji</string>
     <string name="compose_player_playing">Reproducira se</string>
-    <string name="compose_player_fetch_subtitles">Dodirnite za dohvaćanje titlova</string>
     <string name="compose_player_go_back">Idi natrag</string>
     <string name="compose_player_reload">Ponovno učitaj</string>
     <string name="compose_player_reset">Poništi</string>
@@ -2374,4 +2371,28 @@
     <string name="movie_status_rumored">Govorka se</string>
     <string name="movie_status_in_production">U produkciji</string>
     <string name="movie_status_post_production">Postprodukcija</string>
+    <string name="cd_switch_player_engine">Promijeni pogon reprodukcije</string>
+    <string name="cd_stream_info">Informacije o streamu</string>
+    <string name="player_engine_switching_manual_message">Prebacivanje na %1$s…</string>
+    <string name="player_engine_switch_title">Prebaciti na %1$s?</string>
+    <string name="player_engine_switch_message">Video će se ponovno učitati s trenutačne pozicije.</string>
+    <string name="stream_info_section_source">IZVOR</string>
+    <string name="stream_info_section_video">VIDEO</string>
+    <string name="stream_info_section_audio">ZVUK</string>
+    <string name="stream_info_section_subtitle">TITL</string>
+    <string name="stream_info_codec">Kodek</string>
+    <string name="stream_info_resolution">Razlučivost</string>
+    <string name="stream_info_frame_rate">Broj slika u sekundi</string>
+    <string name="stream_info_bitrate">Bitna brzina</string>
+    <string name="stream_info_channels">Kanali</string>
+    <string name="stream_info_sample_rate">Brzina uzorkovanja</string>
+    <string name="stream_info_language">Jezik</string>
+    <string name="stream_info_name">Naziv</string>
+    <string name="stream_info_source">Izvor</string>
+    <string name="stream_info_subtitle_source_addon">Dodatak</string>
+    <string name="stream_info_subtitle_source_embedded">Ugrađeno</string>
+    <string name="stream_info_player_engine">Pogon reprodukcije</string>
+    <string name="stream_info_server">Poslužitelj</string>
+    <string name="player_android_libmpv_output_gpu_next_desc">Moderan libmpv renderer s kvalitetnijom obradom.</string>
+    <string name="player_android_libmpv_output_gpu_desc">Kompatibilnostni renderer za uređaje s problemima s GPU next.</string>
 </resources>

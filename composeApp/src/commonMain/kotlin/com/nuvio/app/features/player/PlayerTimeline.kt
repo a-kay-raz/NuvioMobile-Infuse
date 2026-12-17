@@ -64,6 +64,7 @@ import com.nuvio.app.core.ui.nuvioTypeScale
 import com.nuvio.app.core.ui.themePalette
 import com.nuvio.app.features.player.seekpreview.SeekPreviewController
 import com.nuvio.app.features.player.seekpreview.SeekPreviewOverlay
+import com.nuvio.app.features.player.seekpreview.rememberSeekPreviewFilmstripGesture
 import com.nuvio.app.features.streams.StreamBadge
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -224,8 +225,16 @@ internal fun PlayerTimeline(
     val sliderState = remember(rangeEnd) { SliderState(trackRange = 0f..rangeEnd) }
     sliderState.value = displayedPositionMs.coerceIn(0L, durationMs).toFloat()
 
+    val filmstrip = rememberSeekPreviewFilmstripGesture(
+        controller = seekPreview,
+        enabled = enabled && durationMs > 0L,
+        isInteracting = isInteracting,
+    )
+
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Box {
+        Box(
+            filmstrip.modifier,
+        ) {
             Slider(
                 state = sliderState,
                 onValueChange = { value ->
@@ -290,6 +299,7 @@ internal fun PlayerTimeline(
                 active = isInteracting,
                 positionMs = displayedPositionMs.coerceIn(0L, durationMs),
                 durationMs = durationMs,
+                strip = filmstrip.isOpen,
                 modifier = Modifier.matchParentSize(),
             )
         }

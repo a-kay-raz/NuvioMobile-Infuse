@@ -76,12 +76,19 @@ import com.nuvio.app.features.mdblist.MdbListMetadataService.PROVIDER_TMDB
 import com.nuvio.app.features.mdblist.MdbListMetadataService.PROVIDER_TOMATOES
 import com.nuvio.app.features.mdblist.MdbListMetadataService.PROVIDER_TRAKT
 import coil3.compose.AsyncImage
+import com.nuvio.app.features.mdblist.RottenTomatoesStatus
+import com.nuvio.app.features.mdblist.orderRatingsForDisplay
+import com.nuvio.app.features.mdblist.rottenTomatoesStatus
 import nuvio.composeapp.generated.resources.*
 import nuvio.composeapp.generated.resources.rating_audience_score
 import nuvio.composeapp.generated.resources.rating_imdb
 import nuvio.composeapp.generated.resources.rating_letterboxd
 import nuvio.composeapp.generated.resources.rating_metacritic
 import nuvio.composeapp.generated.resources.rating_rotten_tomatoes
+import nuvio.composeapp.generated.resources.rating_audience_stale
+import nuvio.composeapp.generated.resources.rating_audience_verified_hot
+import nuvio.composeapp.generated.resources.rating_rotten_tomatoes_certified
+import nuvio.composeapp.generated.resources.rating_rotten_tomatoes_rotten
 import nuvio.composeapp.generated.resources.rating_tmdb_small
 import nuvio.composeapp.generated.resources.rating_trakt
 import org.jetbrains.compose.resources.DrawableResource
@@ -100,6 +107,7 @@ fun DetailMetaInfo(
     horizontalScrollPadding: Dp = 0.dp,
     showOverallRatings: Boolean = true,
     isMdbListActive: Boolean = false,
+    ratingOrder: List<String> = emptyList(),
     showNuvioRead: Boolean? = null,
     episodeImdbRatings: Map<Pair<Int, Int>, Double> = emptyMap(),
     episodeTmdbRatings: Map<Pair<Int, Int>, Double> = emptyMap(),
@@ -192,6 +200,7 @@ fun DetailMetaInfo(
                 isEpisodeWatched = isEpisodeWatched,
                 onEpisodeClick = onEpisodeClick,
                 onEpisodeLongPress = onEpisodeLongPress,
+                ratingOrder = ratingOrder,
                 onRatingsClick = { showRatings = true },
             )
         } else {
@@ -199,6 +208,7 @@ fun DetailMetaInfo(
                 pills = overviewPills,
                 ratings = meta.externalRatings,
                 description = meta.description,
+                ratingOrder = ratingOrder,
                 onRatingsClick = { showRatings = true },
             )
         }
@@ -228,6 +238,7 @@ private fun DetailPremiumOverviewCard(
     isEpisodeWatched: ((MetaVideo) -> Boolean)? = null,
     onEpisodeClick: ((MetaVideo) -> Unit)? = null,
     onEpisodeLongPress: ((MetaVideo) -> Unit)? = null,
+    ratingOrder: List<String> = emptyList(),
     onRatingsClick: () -> Unit,
 ) {
     var ratingMapExpanded by remember { mutableStateOf(false) }
@@ -309,6 +320,7 @@ private fun DetailPremiumOverviewCard(
                 DetailRatingsRow(
                     ratings = ratings,
                     horizontalScrollPadding = 0.dp,
+                    ratingOrder = ratingOrder,
                     onClick = onRatingsClick,
                 )
             }
@@ -430,6 +442,7 @@ private fun DetailStandardOverview(
     pills: List<String>,
     ratings: List<MetaExternalRating>,
     description: String?,
+    ratingOrder: List<String> = emptyList(),
     onRatingsClick: () -> Unit,
 ) {
     if (pills.isNotEmpty()) {
@@ -455,6 +468,7 @@ private fun DetailStandardOverview(
         DetailRatingsRow(
             ratings = ratings,
             horizontalScrollPadding = 0.dp,
+            ratingOrder = ratingOrder,
             onClick = onRatingsClick,
         )
     }
@@ -496,20 +510,15 @@ private fun DetailStandardOverview(
 @Composable
 internal fun DetailRatingsRow(
     ratings: List<MetaExternalRating>,
-    horizontalScrollPadding: Dp,
-    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    horizontalScrollPadding: Dp = 0.dp,
+    ratingOrder: List<String> = emptyList(),
+    onClick: (() -> Unit)? = null,
 ) {
-    val orderedRatings = remember(ratings) {
-        val bySource = ratings.associateBy { it.source }
-        ratingVisuals.mapNotNull { visuals ->
-            bySource[visuals.source]?.let { rating -> visuals to rating }
-        }
-    }
-
-    if (orderedRatings.isEmpty()) return
-
-    Row(
-        modifier = Modifier
+    RatingsRow(
+        ratings = ratings,
+        order = ratingOrder,
+        modifier = modifier
             .nuvioHorizontalScrollBleed(horizontalScrollPadding)
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
@@ -523,38 +532,7 @@ internal fun DetailRatingsRow(
                     Modifier
                 },
             ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        orderedRatings.forEach { (visuals, rating) ->
-            val ratingTextStyle = MaterialTheme.typography.titleSmall.copy(
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.sp,
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (visuals.source == PROVIDER_IMDB && !AppFeaturePolicy.imdbRatingLogoEnabled) {
-                    ImdbRatingSourceLabel(
-                        storeTextStyle = ratingTextStyle,
-                        storeTextColor = visuals.valueColor,
-                    )
-                } else {
-                    Image(
-                        painter = painterResource(visuals.logo),
-                        contentDescription = visuals.displayName,
-                        modifier = Modifier.size(width = visuals.logoWidth, height = 16.dp),
-                    )
-                }
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = visuals.format(rating.value),
-                    style = ratingTextStyle,
-                    color = visuals.valueColor,
-                )
-            }
-        }
-    }
+    )
 }
 
 @Composable
@@ -562,12 +540,16 @@ internal fun RatingsRow(
     ratings: List<MetaExternalRating>,
     modifier: Modifier = Modifier,
     maxItems: Int = Int.MAX_VALUE,
+    order: List<String> = emptyList(),
 ) {
-    val orderedRatings = remember(ratings, maxItems) {
-        val bySource = ratings.associateBy { it.source }
-        ratingVisuals.mapNotNull { visuals ->
-            bySource[visuals.source]?.let { rating -> visuals to rating }
-        }.take(maxItems)
+    val orderedRatings = remember(ratings, order, maxItems) {
+        orderRatingsForDisplay(
+            ratings = ratings,
+            order = order,
+            maxItems = maxItems,
+        ).mapNotNull { rating ->
+            ratingVisualsBySource[rating.source]?.let { visuals -> visuals to rating }
+        }
     }
 
     if (orderedRatings.isEmpty()) return
@@ -591,10 +573,14 @@ internal fun RatingsRow(
                         storeTextColor = visuals.valueColor,
                     )
                 } else {
+                    val logoHeight = when (rating.rottenTomatoesStatus) {
+                        RottenTomatoesStatus.CERTIFIED_FRESH, RottenTomatoesStatus.VERIFIED_HOT -> 24.dp
+                        else -> 16.dp
+                    }
                     Image(
-                        painter = painterResource(visuals.logo),
+                        painter = painterResource(visuals.logoFor(rating)),
                         contentDescription = visuals.displayName,
-                        modifier = Modifier.size(width = visuals.logoWidth, height = 16.dp),
+                        modifier = Modifier.size(width = maxOf(visuals.logoWidth, logoHeight), height = logoHeight),
                     )
                 }
                 Spacer(modifier = Modifier.width(4.dp))
@@ -975,6 +961,17 @@ private data class RatingVisuals(
     val format: (Double) -> String,
 )
 
+private fun RatingVisuals.logoFor(rating: MetaExternalRating): DrawableResource =
+    when (rating.rottenTomatoesStatus) {
+        RottenTomatoesStatus.FRESH -> Res.drawable.rating_rotten_tomatoes
+        RottenTomatoesStatus.ROTTEN -> Res.drawable.rating_rotten_tomatoes_rotten
+        RottenTomatoesStatus.CERTIFIED_FRESH -> Res.drawable.rating_rotten_tomatoes_certified
+        RottenTomatoesStatus.HOT -> Res.drawable.rating_audience_score
+        RottenTomatoesStatus.STALE -> Res.drawable.rating_audience_stale
+        RottenTomatoesStatus.VERIFIED_HOT -> Res.drawable.rating_audience_verified_hot
+        null -> logo
+    }
+
 private val ratingVisuals = listOf(
     RatingVisuals(
         source = PROVIDER_IMDB,
@@ -1041,6 +1038,10 @@ private val ratingVisuals = listOf(
         format = ::formatWhole,
     ),
 )
+
+private val ratingVisualsBySource by lazy {
+    ratingVisuals.associateBy { it.source }
+}
 
 internal fun formatOneDecimal(value: Double): String {
     val rounded = (value * 10.0).roundToInt()

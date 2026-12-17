@@ -3,6 +3,7 @@ package com.nuvio.app.features.player
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -95,6 +96,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import com.nuvio.app.features.player.seekpreview.rememberSeekPreviewFilmstripGesture
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
@@ -427,6 +429,14 @@ internal fun PlayerControlsShell(
                 )
             }
 
+            // The middle buttons fade away while you drag the bar (the preview
+            // pictures sit where they are).
+            var barTouched by remember { mutableStateOf(false) }
+            val scrubFadeAlpha by animateFloatAsState(
+                targetValue = if (barTouched && seekPreview != null) 0f else 1f,
+                animationSpec = tween(150),
+                label = "scrubFadeAlpha",
+            )
             if (showPlaybackControls) {
                 CompositionLocalProvider(
                     LocalLayoutDirection provides if (useLegacyLayout) LocalLayoutDirection.current else LayoutDirection.Ltr,
@@ -451,7 +461,8 @@ internal fun PlayerControlsShell(
                         },
                         modifier = Modifier
                             .align(Alignment.Center)
-                            .padding(bottom = centerBottomPadding),
+                            .padding(bottom = centerBottomPadding)
+                            .graphicsLayer { alpha = scrubFadeAlpha },
                     )
                 }
             }
@@ -499,20 +510,24 @@ internal fun PlayerControlsShell(
                         .padding(horizontal = playerControlsHorizontalPadding(metrics)),
                 ) {
                     if (!hideDetails) {
-                        PlayerTimelineDetails(
-                            title = title,
-                            titleLogo = titleLogo,
-                            showTitleLogo = showTitleLogo,
-                            seasonNumber = seasonNumber,
-                            episodeNumber = episodeNumber,
-                            episodeTitle = episodeTitle,
-                            releaseInfo = releaseInfo,
-                            metrics = metrics,
-                            badges = badges,
-                            qualityLabel = qualityLabel,
-                            onHeightChanged = { titleDetailsHeight = it },
-                            animeEnhancement = playbackSnapshot.animeEnhancement,
-                        )
+                        // The title/logo fades out while you drag, so the preview
+                        // pictures aren't on top of it. Space is kept, so the bar doesn't move.
+                        Box(Modifier.graphicsLayer { alpha = scrubFadeAlpha }) {
+                            PlayerTimelineDetails(
+                                title = title,
+                                titleLogo = titleLogo,
+                                showTitleLogo = showTitleLogo,
+                                seasonNumber = seasonNumber,
+                                episodeNumber = episodeNumber,
+                                episodeTitle = episodeTitle,
+                                releaseInfo = releaseInfo,
+                                metrics = metrics,
+                                badges = badges,
+                                qualityLabel = qualityLabel,
+                                onHeightChanged = { titleDetailsHeight = it },
+                                animeEnhancement = playbackSnapshot.animeEnhancement,
+                            )
+                        }
                     }
                     Row(
                         modifier = Modifier
@@ -550,7 +565,10 @@ internal fun PlayerControlsShell(
                             onInteraction()
                             onScrubFinished(it)
                         },
-                        onTouchChange = onTimelineTouchChange,
+                        onTouchChange = { touched ->
+                            barTouched = touched
+                            onTimelineTouchChange(touched)
+                        },
                     )
                     PlayerControlActions(
                         playbackSnapshot = playbackSnapshot,
@@ -1046,10 +1064,19 @@ internal fun PlayPauseControlButton(
 
     Box(
         modifier = Modifier
-            .playerLiquidGlass(
-                shape = CircleShape,
-                refractionHeight = 10.dp,
-                refractionAmount = 14.dp,
+            .then(
+                if (isBuffering && LocalPlayerControlGlassEnabled.current) {
+                    Modifier
+                        .clip(CircleShape)
+                        .background(PlayerGlassFallback, CircleShape)
+                        .border(0.75.dp, PlayerGlassRim, CircleShape)
+                } else {
+                    Modifier.playerLiquidGlass(
+                        shape = CircleShape,
+                        refractionHeight = 10.dp,
+                        refractionAmount = 14.dp,
+                    )
+                },
             )
             .clickable(onClick = onClick)
             .padding(metrics.playButtonPadding),
@@ -1356,9 +1383,15 @@ internal fun PlayerSeekBar(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val isDragged by interactionSource.collectIsDraggedAsState()
-    ReportTimelineTouch(durationMs > 0L && (isPressed || isDragged), onTouchChange)
+    val isInteracting = durationMs > 0L && (isPressed || isDragged)
+    ReportTimelineTouch(isInteracting, onTouchChange)
+    val filmstrip = rememberSeekPreviewFilmstripGesture(
+        controller = seekPreview,
+        enabled = durationMs > 0L,
+        isInteracting = isInteracting,
+    )
     Column(modifier = modifier) {
-        Box {
+        Box(filmstrip.modifier) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1388,9 +1421,10 @@ internal fun PlayerSeekBar(
             }
             SeekPreviewOverlay(
                 controller = seekPreview,
-                active = durationMs > 0L && (isPressed || isDragged),
+                active = isInteracting,
                 positionMs = displayedPositionMs.coerceIn(0L, seekDurationMs),
                 durationMs = durationMs,
+                strip = filmstrip.isOpen,
                 modifier = Modifier.matchParentSize(),
             )
         }

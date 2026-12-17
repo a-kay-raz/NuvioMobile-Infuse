@@ -25,7 +25,7 @@ class ServerTitleLookupTest {
     fun tearDown() {
         removeFakeServer()
         removeFakeServer("cother")
-        ServerMatcher.shared.clear()
+        ServerMatcher.clear()
     }
 
     private fun TestScope.matcher(

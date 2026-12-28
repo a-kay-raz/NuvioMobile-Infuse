@@ -118,7 +118,6 @@ private class EstimateSeekMap(
     private val contentLength: Long,
 ) : SeekMap {
     override fun isSeekable(): Boolean = true
-    override fun isEstimated(): Boolean = true
     override fun getDurationUs(): Long = durationUs
     override fun getSeekPoints(timeUs: Long): SeekMap.SeekPoints {
         val clamped = timeUs.coerceIn(0L, durationUs)

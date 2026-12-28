@@ -1408,7 +1408,10 @@ fun MetaDetailsScreen(
                                                     comments = comments + newComments
                                                     commentsCurrentPage = result.currentPage
                                                     commentsPageCount = result.pageCount
-                                                } catch (_: Exception) { }
+                                                } catch (_: Exception) {
+                                                    // The row asks again while more pages are left, so stop here.
+                                                    commentsPageCount = commentsCurrentPage
+                                                }
                                                 isCommentsLoadingMore = false
                                             }
                                         },
@@ -1838,7 +1841,11 @@ fun MetaDetailsScreen(
                                     if (nextIndex < comments.size) {
                                         selectedComment = comments[nextIndex]
                                     }
-                                    if (nextIndex >= comments.size - 3 && commentsCurrentPage < commentsPageCount) {
+                                    if (
+                                        nextIndex >= comments.size - 3 &&
+                                        commentsCurrentPage < commentsPageCount &&
+                                        !isCommentsLoadingMore
+                                    ) {
                                         detailsScope.launch {
                                             isCommentsLoadingMore = true
                                             try {
@@ -1849,7 +1856,9 @@ fun MetaDetailsScreen(
                                                 comments = comments + newComments
                                                 commentsCurrentPage = result.currentPage
                                                 commentsPageCount = result.pageCount
-                                            } catch (_: Exception) { }
+                                            } catch (_: Exception) {
+                                                commentsPageCount = commentsCurrentPage
+                                            }
                                             isCommentsLoadingMore = false
                                         }
                                     }

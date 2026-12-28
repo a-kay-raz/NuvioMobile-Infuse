@@ -236,6 +236,10 @@ internal class PlayerScreenRuntime(
     var showSourcesPanel by mutableStateOf(false)
     var showQualityPanel by mutableStateOf(false)
     var showSpeedPanel by mutableStateOf(false)
+    var showSleepTimerPanel by mutableStateOf(false)
+    var sleepTimer by mutableStateOf<PlayerSleepTimer?>(null)
+    var sleepTimerMinutesLeft by mutableStateOf<Int?>(null)
+    var sleepTimerJob: Job? = null
     var showEpisodesPanel by mutableStateOf(false)
     var showChaptersPanel by mutableStateOf(false)
     var showDiscTitlesPanel by mutableStateOf(false)
@@ -325,7 +329,7 @@ internal class PlayerScreenRuntime(
         get() = showAudioModal || showSubtitleModal || showVideoSettingsModal || showToolbarCustomizer ||
             showStreamInfo || showPartyPanel || showSourcesPanel || showEpisodesPanel || showSubmitIntroModal ||
             // Fork panels
-            showChaptersPanel || showQualityPanel || showSpeedPanel || showLiveChannelsPanel ||
+            showChaptersPanel || showQualityPanel || showLiveChannelsPanel ||
             showDiscTitlesPanel || showStreamInfoModal || showUserRatingSheet
     var partyBehind by mutableStateOf(false)
     var partyBehindMs by mutableStateOf<Long?>(null)
@@ -333,6 +337,7 @@ internal class PlayerScreenRuntime(
     var partyPreviousKey: String? = null
     var partyAppInBackground = false
     var playbackSnapshotMark: TimeMark? = null
+    val reachedPosition = ReachedPlaybackPosition()
     var pendingSeekTarget: Pair<Long, TimeMark>? = null
     var streamMediaInfo by mutableStateOf(PlayerMediaInfo())
     var playbackEngineOverride by mutableStateOf<AndroidPlaybackEngine?>(null)
@@ -389,6 +394,7 @@ internal class PlayerScreenRuntime(
             showSourcesPanel ||
             showQualityPanel ||
             showSpeedPanel ||
+            showSleepTimerPanel ||
             showEpisodesPanel ||
             showChaptersPanel ||
             showDiscTitlesPanel ||

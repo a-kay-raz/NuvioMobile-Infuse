@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Tune
@@ -183,6 +184,7 @@ internal fun PlayerControlsShell(
     onInfoClick: (() -> Unit)? = null,
     onRateClick: (() -> Unit)? = null,
     userRating: Int? = null,
+    sleepTimer: PlayerSleepTimerControl? = null,
     onSourcesClick: (() -> Unit)? = null,
     onEpisodesClick: (() -> Unit)? = null,
     onChaptersClick: (() -> Unit)? = null,
@@ -242,12 +244,16 @@ internal fun PlayerControlsShell(
             onChaptersClick = onChaptersClick,
             chapters = playbackSnapshot.chapters,
             onSpeedClick = onSpeedClick ?: {},
+            speedPickerVisible = speedPickerVisible,
+            onSpeedSelected = onSpeedSelected,
+            onSpeedPickerDismiss = onSpeedPickerDismiss,
             onResizeModeClick = onResizeModeClick,
             onVideoSettingsClick = onVideoSettingsClick,
             onOpenInExternalPlayer = onOpenInExternalPlayer,
             onStreamInfoClick = onStreamInfoClick,
             onSubmitIntroClick = onSubmitIntroClick,
             onSwitchEngineClick = onSwitchEngineClick,
+            sleepTimer = sleepTimer,
             gestureController = gestureController,
             dimmed = !showPlaybackControls,
             onWake = onWake,
@@ -352,6 +358,7 @@ internal fun PlayerControlsShell(
                     onInfoClick = onInfoClick,
                     onRateClick = onRateClick,
                     userRating = userRating,
+                    sleepTimer = sleepTimer,
                     onOpenInExternalPlayer = onOpenInExternalPlayer,
                     onPartyClick = onPartyClick,
                     partyActive = partyActive,
@@ -603,6 +610,7 @@ internal fun PlayerControlsShell(
                         onInfoClick = onInfoClick,
                         onRateClick = onRateClick,
                         userRating = userRating,
+                        sleepTimer = sleepTimer,
                         onInteraction = onInteraction,
                     )
                 }
@@ -638,6 +646,7 @@ private fun PlayerHeader(
     onInfoClick: (() -> Unit)?,
     onRateClick: (() -> Unit)? = null,
     userRating: Int? = null,
+    sleepTimer: PlayerSleepTimerControl? = null,
     onOpenInExternalPlayer: (() -> Unit)?,
     onPartyClick: (() -> Unit)?,
     partyActive: Boolean,
@@ -836,6 +845,21 @@ private fun PlayerHeader(
                                             iconSize = metrics.headerIconSize,
                                             onClick = onOrientationToggleClick,
                                         )
+                                    }
+                                }
+                                LegacyTopButton.SLEEP_TIMER -> {
+                                    if (sleepTimer != null) {
+                                        Box {
+                                            PlayerHeaderIconButton(
+                                                icon = Icons.Rounded.Bedtime,
+                                                contentDescription = sleepTimerLabel(sleepTimer),
+                                                buttonSize = metrics.headerIconSize + 16.dp,
+                                                iconSize = metrics.headerIconSize,
+                                                onClick = sleepTimer.onClick,
+                                                tint = sleepTimerTint(sleepTimer),
+                                            )
+                                            PlayerSleepTimerPopup(sleepTimer)
+                                        }
                                     }
                                 }
                                 LegacyTopButton.RATE -> {

@@ -82,6 +82,8 @@ import androidx.media3.exoplayer.text.TextOutput
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.mp3.Mp3Extractor
+import androidx.media3.extractor.mp4.FragmentedMp4Extractor
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import androidx.media3.extractor.ts.TsExtractor
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -473,9 +475,20 @@ private fun ExoPlayerSurface(
     }
 
     val extractorsFactory = remember(sourceUrl, liveStream) {
+        // Seek-stable extractors (MPV seek benchmark, KING 2026-12-28): MPV/FFmpeg seeks almost
+        // anything because it estimates byte offsets when an index is missing. Turn on every
+        // index/estimate path Media3 offers: constant-bitrate seeking always, MP3 index seeking,
+        // fragmented MP4 merged sidx seek map, TS non-IDR keyframes + access-unit detection.
+        // (FLAG_READ_MFRA_FOR_SEEK_MAP does not exist in the vendored Media3 fork, so it is out.)
         DefaultExtractorsFactory()
+            .setConstantBitrateSeekingAlwaysEnabled(true)
+            .setMp3ExtractorFlags(Mp3Extractor.FLAG_ENABLE_INDEX_SEEKING)
+            .setFragmentedMp4ExtractorFlags(FragmentedMp4Extractor.FLAG_MERGE_FRAGMENTED_SIDX)
             .setTsExtractorFlags(
-                DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS or liveTsExtractorFlags(liveStream),
+                DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS or
+                    DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
+                    DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS or
+                    liveTsExtractorFlags(liveStream),
             )
             .setTsExtractorTimestampSearchBytes(1500 * TsExtractor.TS_PACKET_SIZE)
             .let { factory -> // AutoSync hook: no observation while disabled.
@@ -491,6 +504,9 @@ private fun ExoPlayerSurface(
                 } else factory
             }
             .let { factory -> aiostreamsAss?.extractors(factory) ?: factory }
+            // Estimate seek outermost (see ExoSeekRules.kt): Rewrappable, so the libass/AIOStreams
+            // innermost-Matroska replacements rebuild it instead of dropping it.
+            .withEstimateSeek()
     }
     val networkBytesRead = remember(playerSourceKey) { AtomicLong(0L) }
     val networkSpeedSampler = remember(playerSourceKey) { ByteRateSampler() }
@@ -833,9 +849,9 @@ private fun ExoPlayerSurface(
                     exoPlayer.play()
                 },
                 pause = exoPlayer::pause,
-                seekTo = { positionMs -> exoPlayer.seekTo(positionMs.coerceAtLeast(0L)) },
+                seekTo = { positionMs -> exoPlayer.seekWithMpvRule(positionMs, "nowPlaying seekTo") },
                 seekBy = { offsetMs ->
-                    exoPlayer.seekTo((exoPlayer.currentPosition + offsetMs).coerceAtLeast(0L))
+                    exoPlayer.seekWithMpvRule(exoPlayer.currentPosition + offsetMs, "nowPlaying seekBy")
                 },
             ),
         )
@@ -1604,20 +1620,42 @@ private fun ExoPlayerSurface(
                     exoPlayer.pause()
                 }
 
+                // Far out-of-buffer seeks coalesce for 300ms (MPV seek rule, KING 2026-12-28):
+                // rapid far seeks would each fire their own range request and hosts throttle
+                // that; only the last target inside the window is sent. In-buffer/small seeks
+                // stay immediate and cancel any pending far seek. Tradeoff: a lone far seek
+                // waits 300ms before the request goes out.
+                private var pendingFarSeekJob: Job? = null
+                private var lastSeekTargetMs = -1L
+
+                private fun seekWithRule(targetMs: Long, logLabel: String) {
+                    val clampedMs = targetMs.coerceAtLeast(0L)
+                    lastSeekTargetMs = clampedMs
+                    val hadPendingFarSeek = pendingFarSeekJob?.isActive == true
+                    pendingFarSeekJob?.cancel()
+                    pendingFarSeekJob = null
+                    if (exoPlayer.isFarOutOfBufferSeek(clampedMs) ||
+                        (hadPendingFarSeek && !exoPlayer.isInBufferSeek(clampedMs))
+                    ) {
+                        pendingFarSeekJob = coroutineScope.launch {
+                            delay(300L)
+                            if (lastSeekTargetMs == clampedMs) {
+                                exoPlayer.seekWithMpvRule(clampedMs, "$logLabel coalesced")
+                            }
+                        }
+                    } else {
+                        exoPlayer.seekWithMpvRule(clampedMs, logLabel)
+                    }
+                }
+
                 override fun seekTo(positionMs: Long) {
-                    val targetMs = positionMs.coerceAtLeast(0L)
-                    InAppLogger.info(
-                        "ExoPlayer/Android",
-                        "control seekTo fromMs=${exoPlayer.currentPosition.coerceAtLeast(0L)} targetMs=$targetMs",
-                    )
-                    exoPlayer.seekTo(targetMs)
+                    seekWithRule(positionMs, "control seekTo")
                 }
 
                 override fun seekBy(offsetMs: Long) {
                     val currentMs = exoPlayer.currentPosition.coerceAtLeast(0L)
-                    val targetMs = (currentMs + offsetMs).coerceAtLeast(0L)
-                    InAppLogger.info("ExoPlayer/Android", "control seekBy offsetMs=$offsetMs fromMs=$currentMs targetMs=$targetMs")
-                    exoPlayer.seekTo(targetMs)
+                    InAppLogger.info("ExoPlayer/Android", "control seekBy offsetMs=$offsetMs fromMs=$currentMs")
+                    seekWithRule(currentMs + offsetMs, "control seekBy")
                 }
 
                 override fun requestSeekPreviewFrame(

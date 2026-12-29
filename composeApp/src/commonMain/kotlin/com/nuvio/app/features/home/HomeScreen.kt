@@ -1721,56 +1721,47 @@ private fun CloudStreamProviderSelectorHeader(
     val themeAccent = MaterialTheme.colorScheme.primary
     val themeSurface = MaterialTheme.colorScheme.surface
     val themeOnSurface = MaterialTheme.colorScheme.onSurface
+    val isCs3Active = (selectedProviderId != null && selectedProviderId != "off") && entries.isNotEmpty()
+    val selectedEntry = entries.firstOrNull {
+        it.id == selectedProviderId && selectedProviderId != "off"
+    }
+    val pillLabel = when {
+        isCs3Active -> {
+            if (selectedProviderId == "all") "All CS3"
+            else selectedEntry?.label
+                ?: providers.firstOrNull { it.metadata.id.value == selectedProviderId }?.metadata?.name
+                ?: "CloudStream"
+        }
+        else -> "Extensions"
+    }
+    // Name only, full width with the selected plugin centered: selection
+    // happens from the long-press Home sheet.
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(themeSurface.copy(alpha = 0.92f))
+            .border(1.2.dp, themeAccent, RoundedCornerShape(20.dp))
+            .padding(horizontal = 11.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
+        Icon(
+            imageVector = Icons.Rounded.Layers,
+            contentDescription = null,
+            tint = themeAccent,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(modifier = Modifier.width(6.dp))
         Text(
-            text = "CloudStream",
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.nuvio.colors.textPrimary,
-            fontWeight = FontWeight.Bold,
+            text = pillLabel,
+            color = themeOnSurface,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 13.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
         )
-        val isCs3Active = (selectedProviderId != null && selectedProviderId != "off") && entries.isNotEmpty()
-        val selectedEntry = entries.firstOrNull {
-            it.id == selectedProviderId && selectedProviderId != "off"
-        }
-        val pillLabel = when {
-            isCs3Active -> {
-                if (selectedProviderId == "all") "All CS3"
-                else selectedEntry?.label
-                    ?: providers.firstOrNull { it.metadata.id.value == selectedProviderId }?.metadata?.name
-                    ?: "CloudStream"
-            }
-            else -> "Extensions"
-        }
-        // Name only: selection happens from the long-press Home sheet.
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(20.dp))
-                .background(themeSurface.copy(alpha = 0.92f))
-                .border(1.2.dp, themeAccent, RoundedCornerShape(20.dp))
-                .padding(horizontal = 11.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Layers,
-                contentDescription = null,
-                tint = themeAccent,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = pillLabel,
-                color = themeOnSurface,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
-            )
-        }
     }
 }
 

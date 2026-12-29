@@ -1762,6 +1762,13 @@ private fun CloudStreamProviderSelectorHeader(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        Spacer(modifier = Modifier.width(6.dp))
+        Icon(
+            imageVector = Icons.Rounded.Layers,
+            contentDescription = null,
+            tint = themeAccent,
+            modifier = Modifier.size(16.dp),
+        )
     }
 }
 

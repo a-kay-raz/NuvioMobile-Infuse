@@ -70,6 +70,10 @@ import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
 import com.nuvio.app.core.ui.LocalNuvioNavBarScrollState
+import com.nuvio.app.core.ui.LocalNuvioSheetBackdrop
+import com.nuvio.app.core.ui.SurfaceEdge
+import com.nuvio.app.core.ui.background.appGlassBackdrop
+import com.nuvio.app.core.ui.nuvioSheetSurface
 import com.nuvio.app.core.ui.DynamicArtworkBackground
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.nuvio
@@ -1781,9 +1785,11 @@ private fun CloudStreamProviderSheetOverlay(
     onProviderSelected: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val themeAccent = MaterialTheme.colorScheme.primary
-    val themeSurface = MaterialTheme.colorScheme.surface
-    val themeOnSurface = MaterialTheme.colorScheme.onSurface
+    val tokens = MaterialTheme.nuvio
+    val themeAccent = tokens.colors.accent
+    val themeOnSurface = tokens.colors.textPrimary
+    val sheetShape = RoundedCornerShape(28.dp)
+    val sheetBackdrop = LocalNuvioSheetBackdrop.current
     val bottomOverlayPadding = LocalNuvioBottomNavigationOverlayPadding.current
     // Follow the adaptive nav bar: as it collapses (labels hidden) the bar
     // gets shorter, so the sheet slides down with it and stays right above.
@@ -1798,7 +1804,7 @@ private fun CloudStreamProviderSheetOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.55f))
+                .background(tokens.colors.overlayScrim)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -1811,12 +1817,25 @@ private fun CloudStreamProviderSheetOverlay(
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
                 .padding(bottom = bottomOverlayPadding - navBarCollapseOffset + 10.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(themeSurface.copy(alpha = 0.98f))
-                .border(1.dp, themeAccent.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
+                .appGlassBackdrop(sheetShape)
+                .clip(sheetShape)
+                .nuvioSheetSurface(
+                    backdrop = sheetBackdrop?.backdrop,
+                    shape = sheetShape,
+                    containerColor = tokens.colors.surfaceSheet,
+                )
+                .border(tokens.borders.thin, SurfaceEdge, sheetShape)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(bottom = 6.dp)
+                    .size(width = 36.dp, height = 4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(tokens.colors.borderStrong),
+            )
             Text(
                 text = "CloudStream provider",
                 style = MaterialTheme.typography.titleMedium,
@@ -1826,7 +1845,7 @@ private fun CloudStreamProviderSheetOverlay(
             Text(
                 text = "Long-press Home anytime to switch",
                 style = MaterialTheme.typography.bodySmall,
-                color = themeOnSurface.copy(alpha = 0.60f),
+                color = tokens.colors.textMuted,
                 modifier = Modifier.padding(bottom = 6.dp),
             )
             Column(
@@ -1878,13 +1897,14 @@ private fun CloudStreamProviderSheetRow(
     themeOnSurface: Color,
     onClick: () -> Unit,
 ) {
+    val tokens = MaterialTheme.nuvio
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(tokens.shapes.compactCard)
             .then(
                 if (isSelected) {
-                    Modifier.background(themeAccent.copy(alpha = 0.16f))
+                    Modifier.background(themeAccent.copy(alpha = tokens.opacity.hover))
                 } else {
                     Modifier
                 },
@@ -1897,8 +1917,8 @@ private fun CloudStreamProviderSheetRow(
             modifier = Modifier
                 .size(34.dp)
                 .background(
-                    if (isSelected) themeAccent.copy(alpha = 0.25f) else themeOnSurface.copy(alpha = 0.08f),
-                    RoundedCornerShape(9.dp),
+                    if (isSelected) themeAccent.copy(alpha = tokens.opacity.selected) else themeOnSurface.copy(alpha = 0.08f),
+                    tokens.shapes.compactCard,
                 ),
             contentAlignment = Alignment.Center,
         ) {

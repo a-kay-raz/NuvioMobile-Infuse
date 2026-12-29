@@ -1742,7 +1742,7 @@ private fun CloudStreamProviderSelectorHeader(
             .clip(RoundedCornerShape(20.dp))
             .background(themeSurface.copy(alpha = 0.92f))
             .border(1.2.dp, themeAccent, RoundedCornerShape(20.dp))
-            .padding(horizontal = 11.dp, vertical = 8.dp),
+            .padding(horizontal = 11.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {

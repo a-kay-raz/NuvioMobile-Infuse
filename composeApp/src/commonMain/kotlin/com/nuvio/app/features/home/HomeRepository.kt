@@ -19,6 +19,7 @@ import com.nuvio.app.features.collection.findCollectionCatalog
 import com.nuvio.app.features.servers.ServerCatalog
 import com.nuvio.app.features.trakt.TraktPublicListSourceResolver
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
+import com.nuvio.app.features.cloudstream.CloudStreamPlatformRuntime
 import com.nuvio.app.features.cloudstream.CloudStreamPluginItem
 import com.nuvio.app.features.cloudstream.CloudStreamRepository
 import com.nuvio.app.features.cloudstream.CloudStreamSearchItem
@@ -757,6 +758,16 @@ object HomeRepository {
                 plugins.forEach { plugin ->
                     launch {
                         val result = gate.withPermit {
+                            // Row titles carry the selected MainAPI's own name
+                            // (Rogmovies), not just the plugin's (VegaMovies).
+                            val providerDisplayName = if (apiClassName != null) {
+                                CloudStreamPlatformRuntime.getCs3PluginApis(plugin)
+                                    ?.firstOrNull { it.className == apiClassName }
+                                    ?.displayName
+                                    ?: plugin.metadata.name
+                            } else {
+                                plugin.metadata.name
+                            }
                             val mainPage = withTimeoutOrNull(HOME_CLOUDSTREAM_PROVIDER_TIMEOUT_MS) {
                                 CloudStreamRepository.getMainPage(plugin.metadata.id.value, page = 1, apiClassName = apiClassName)
                             }
@@ -780,9 +791,9 @@ object HomeRepository {
                                             val previews = deduplicatedItems.take(HOME_CATALOG_PREVIEW_FETCH_LIMIT).map { it.toMetaPreview() }
                                             HomeCatalogSection(
                                                 key = "cloudstream:${plugin.metadata.id.storageKey}:${categoryName.hashCode()}",
-                                                title = "CS3 • ${plugin.metadata.name} - $categoryName",
-                                                subtitle = "${plugin.metadata.name} · CloudStream",
-                                                addonName = plugin.metadata.name,
+                                                title = "CS3 • $providerDisplayName - $categoryName",
+                                                subtitle = "$providerDisplayName · CloudStream",
+                                                addonName = providerDisplayName,
                                                 target = CatalogTarget.CloudStream(
                                                     providerId = plugin.metadata.id.value,
                                                     categoryName = categoryName,

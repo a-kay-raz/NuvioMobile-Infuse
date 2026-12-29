@@ -7,6 +7,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -654,9 +655,34 @@ internal suspend fun PointerInputScope.detectJellyTabGestures(
         motion.begin(down.position.x / density, down.position.y / density)
         var claimed = false
         var finished = false
+        var longPressFired = false
         try {
             while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
+                // Fire the long press as soon as the hold time is reached,
+                // without waiting for release: if no pointer event arrives
+                // within the long-press timeout, the finger is holding still.
+                val event = if (!claimed && !longPressFired) {
+                    val timedEvent = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                        awaitPointerEvent(PointerEventPass.Initial)
+                    }
+                    if (timedEvent == null) {
+                        val items = currentItems()
+                        val visualIndex = motion.finish()
+                        val logicalIndex = logicalNavIndex(visualIndex, items.size, isRtl())
+                        val item = items.getOrNull(logicalIndex)
+                        if (item?.onLongPress != null) {
+                            longPressFired = true
+                            finished = true
+                            item.onLongPress.invoke()
+                            break
+                        }
+                        awaitPointerEvent(PointerEventPass.Initial)
+                    } else {
+                        timedEvent
+                    }
+                } else {
+                    awaitPointerEvent(PointerEventPass.Initial)
+                }
                 if (!motion.dragging) {
                     finished = true
                     break
@@ -665,6 +691,21 @@ internal suspend fun PointerInputScope.detectJellyTabGestures(
                 if (event.changes.count { it.pressed } > 1) break
                 val delta = change.position - down.position
                 if (max(abs(delta.x), abs(delta.y)) > viewConfiguration.touchSlop) claimed = true
+                if (!claimed && !longPressFired && change.pressed &&
+                    change.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis
+                ) {
+                    val items = currentItems()
+                    val visualIndex = motion.finish()
+                    val logicalIndex = logicalNavIndex(visualIndex, items.size, isRtl())
+                    val item = items.getOrNull(logicalIndex)
+                    if (item?.onLongPress != null) {
+                        longPressFired = true
+                        finished = true
+                        item.onLongPress.invoke()
+                        change.consume()
+                        break
+                    }
+                }
                 if (claimed) change.consume()
                 awaitPointerEvent(PointerEventPass.Main)
                 if (!motion.dragging) {

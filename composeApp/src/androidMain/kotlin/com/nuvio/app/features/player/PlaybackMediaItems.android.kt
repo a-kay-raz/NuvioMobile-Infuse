@@ -317,6 +317,38 @@ internal fun probeMimeType(url: String, headers: Map<String, String>): String? {
     return null
 }
 
+/**
+ * Playlist sources whose URL names no format (a bare /play/ link serving an HLS
+ * playlist) otherwise fail the first prepare with UnrecognizedInputFormat and
+ * only recover through the error-path MIME probe seconds later. This reads
+ * just the first bytes before prepare and reports only playlist formats
+ * (HLS/DASH/SmoothStreaming); container files return null so their normal
+ * extractor sniffing stays in charge.
+ */
+internal fun probePlaylistMimeType(url: String, headers: Map<String, String>): String? {
+    if (!url.startsWith("http://") && !url.startsWith("https://")) return null
+    return runCatching {
+        val request = okhttp3.Request.Builder()
+            .url(url)
+            .header("User-Agent", "Mozilla/5.0")
+            .header("Accept", "*/*")
+            .header("Range", "bytes=0-${HEADER_SNIFF_BYTES - 1}")
+            .apply { headers.forEach { (key, value) -> header(key, value) } }
+            .build()
+        mimeProbeHttpClient.newCall(request).execute().use { response ->
+            if (response.code !in 200..299) return@use null
+            val header = response.body.byteStream().use { it.readHeaderBytes() }
+            val text = header.decodeToString().trimStart('\uFEFF', ' ', '\t', '\r', '\n')
+            when {
+                text.startsWith("#EXTM3U", ignoreCase = true) -> MimeTypes.APPLICATION_M3U8
+                text.contains("<MPD", ignoreCase = true) -> MimeTypes.APPLICATION_MPD
+                text.contains("<SmoothStreamingMedia", ignoreCase = true) -> MimeTypes.APPLICATION_SS
+                else -> null
+            }
+        }
+    }.getOrNull()
+}
+
 private fun mimeTypeFromRemoteHeader(header: ByteArray): String? {
     if (header.isEmpty()) return null
     val text = header.decodeToString().trimStart('\uFEFF', ' ', '\t', '\r', '\n')

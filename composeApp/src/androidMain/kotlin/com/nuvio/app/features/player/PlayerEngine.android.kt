@@ -947,9 +947,25 @@ private fun ExoPlayerSurface(
     }
 
     LaunchedEffect(exoPlayer, resolvedMediaItem, initialPositionRequestKey, playbackResumeGeneration) {
-        val mediaItem = attachedAddonSubtitleConfig?.let { config ->
+        var mediaItem = attachedAddonSubtitleConfig?.let { config ->
             resolvedMediaItem.buildUpon().setSubtitleConfigurations(listOf(config)).build()
         } ?: resolvedMediaItem
+        // A playlist behind a format-less URL fails the first prepare and only
+        // recovers via the error-path MIME probe seconds later; sniff the
+        // first bytes up front so HLS/DASH opens directly. Container files
+        // probe null and keep normal extractor sniffing.
+        if (mediaItem.localConfiguration?.mimeType == null && bluraySession == null) {
+            val playlistMime = withContext(Dispatchers.IO) {
+                probePlaylistMimeType(sourceUrl, sanitizedSourceHeaders)
+            }
+            if (playlistMime != null) {
+                InAppLogger.info(
+                    "ExoPlayer/Android",
+                    "playlist probe mime=$playlistMime url=${InAppLogger.redactUrl(sourceUrl)}",
+                )
+                mediaItem = mediaItem.buildUpon().setMimeType(playlistMime).build()
+            }
+        }
         InAppLogger.info(
             "ExoPlayer/Android",
             "load mediaItem uri=${InAppLogger.redactUrl(mediaItem.localConfiguration?.uri?.toString() ?: sourceUrl)} " +

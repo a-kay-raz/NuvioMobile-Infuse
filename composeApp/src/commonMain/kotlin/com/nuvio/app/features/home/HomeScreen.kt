@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -1788,7 +1791,11 @@ private fun CloudStreamProviderSheetOverlay(
     val themeOnSurface = tokens.colors.textPrimary
     val sheetShape = RoundedCornerShape(28.dp)
     val sheetBackdrop = LocalNuvioSheetBackdrop.current
-    val bottomOverlayPadding = LocalNuvioBottomNavigationOverlayPadding.current
+    // The overlay padding is a fixed bar allowance; the floating pill also
+    // sits above the system navigation inset, so add that or the sheet
+    // slides under the pill on gesture-bar phones.
+    val bottomOverlayPadding = LocalNuvioBottomNavigationOverlayPadding.current +
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // Follow the adaptive nav bar: as it collapses (labels hidden) the bar
     // gets shorter, so the sheet slides down with it and stays right above.
     val navBarLabelTarget = LocalNuvioNavBarScrollState.current?.labelVisibility ?: 1f

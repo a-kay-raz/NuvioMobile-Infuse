@@ -27,13 +27,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -255,7 +252,7 @@ fun HomeScreen(
         )
     }
     var observedOfflineState by remember { mutableStateOf(false) }
-    var cloudStreamProviderMenuExpanded by remember { mutableStateOf(false) }
+    val cloudStreamProviderSheetVisible by CloudStreamProviderSheet.visible.collectAsStateWithLifecycle()
     val cloudStreamUiState by CloudStreamRepository.uiState.collectAsStateWithLifecycle()
     val runnableCloudStreamProviders = remember(cloudStreamUiState.registryRevision) {
         cloudStreamUiState.plugins
@@ -1655,9 +1652,6 @@ fun HomeScreen(
                                     providers = runnableCloudStreamProviders,
                                     entries = cloudStreamHomeEntries,
                                     selectedProviderId = selectedCloudStreamProviderId,
-                                    menuExpanded = cloudStreamProviderMenuExpanded,
-                                    onMenuExpandedChange = { cloudStreamProviderMenuExpanded = it },
-                                    onProviderSelected = { HomeRepository.setSelectedCloudStreamProvider(it) },
                                     modifier = Modifier.padding(horizontal = homeSectionPadding).padding(bottom = 12.dp),
                                 )
                             }
@@ -1687,6 +1681,18 @@ fun HomeScreen(
                 }
             }
         }
+
+        if (cloudStreamProviderSheetVisible && runnableCloudStreamProviders.isNotEmpty()) {
+            CloudStreamProviderSheetOverlay(
+                entries = cloudStreamHomeEntries,
+                selectedProviderId = selectedCloudStreamProviderId,
+                onProviderSelected = { providerId ->
+                    HomeRepository.setSelectedCloudStreamProvider(providerId)
+                    CloudStreamProviderSheet.hide()
+                },
+                onDismiss = { CloudStreamProviderSheet.hide() },
+            )
+        }
     }
 }
 
@@ -1704,288 +1710,221 @@ private fun CloudStreamProviderSelectorHeader(
     providers: List<CloudStreamPluginItem>,
     entries: List<CloudStreamHomeEntry>,
     selectedProviderId: String?,
-    menuExpanded: Boolean,
-    onMenuExpandedChange: (Boolean) -> Unit,
-    onProviderSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val themeAccent = MaterialTheme.colorScheme.primary
     val themeSurface = MaterialTheme.colorScheme.surface
     val themeOnSurface = MaterialTheme.colorScheme.onSurface
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        Text(
+            text = "CloudStream",
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.nuvio.colors.textPrimary,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        val isCs3Active = (selectedProviderId != null && selectedProviderId != "off") && entries.isNotEmpty()
+        val selectedEntry = entries.firstOrNull {
+            it.id == selectedProviderId && selectedProviderId != "off"
+        }
+        val pillLabel = when {
+            isCs3Active -> {
+                if (selectedProviderId == "all") "All CS3"
+                else selectedEntry?.label
+                    ?: providers.firstOrNull { it.metadata.id.value == selectedProviderId }?.metadata?.name
+                    ?: "CloudStream"
+            }
+            else -> "Extensions"
+        }
+        // Name only: selection happens from the long-press Home sheet.
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .clip(RoundedCornerShape(20.dp))
+                .background(themeSurface.copy(alpha = 0.92f))
+                .border(1.2.dp, themeAccent, RoundedCornerShape(20.dp))
+                .padding(horizontal = 11.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Icon(
+                imageVector = Icons.Rounded.Layers,
+                contentDescription = null,
+                tint = themeAccent,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = "CloudStream",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.nuvio.colors.textPrimary,
+                text = pillLabel,
+                color = themeOnSurface,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.sp,
+            )
+        }
+    }
+}
+
+/**
+ * Provider picker shown above the navigation bar (which stays visible) when
+ * the Home tab is long-pressed. Tapping a provider selects it and closes.
+ */
+@Composable
+private fun CloudStreamProviderSheetOverlay(
+    entries: List<CloudStreamHomeEntry>,
+    selectedProviderId: String?,
+    onProviderSelected: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val themeAccent = MaterialTheme.colorScheme.primary
+    val themeSurface = MaterialTheme.colorScheme.surface
+    val themeOnSurface = MaterialTheme.colorScheme.onSurface
+    val bottomOverlayPadding = LocalNuvioBottomNavigationOverlayPadding.current
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.55f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .padding(bottom = bottomOverlayPadding + 10.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(themeSurface.copy(alpha = 0.98f))
+                .border(1.dp, themeAccent.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = "CloudStream provider",
+                style = MaterialTheme.typography.titleMedium,
+                color = themeOnSurface,
                 fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = "Long-press Home anytime to switch",
+                style = MaterialTheme.typography.bodySmall,
+                color = themeOnSurface.copy(alpha = 0.60f),
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 320.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (entries.isNotEmpty()) {
+                    val isAllExtensionsSelected = selectedProviderId == "all"
+                    CloudStreamProviderSheetRow(
+                        label = "All Extensions",
+                        subLabel = null,
+                        isSelected = isAllExtensionsSelected,
+                        themeAccent = themeAccent,
+                        themeOnSurface = themeOnSurface,
+                        onClick = {
+                            onProviderSelected(if (isAllExtensionsSelected) "off" else "all")
+                        },
+                    )
+                    entries.forEach { entry ->
+                        val isSelected = entry.id == selectedProviderId && selectedProviderId != "off"
+                        CloudStreamProviderSheetRow(
+                            label = entry.label,
+                            subLabel = entry.pluginName.takeIf {
+                                entry.apiClassName != null && !it.equals(entry.label, ignoreCase = true)
+                            },
+                            isSelected = isSelected,
+                            themeAccent = themeAccent,
+                            themeOnSurface = themeOnSurface,
+                            onClick = {
+                                onProviderSelected(if (isSelected) "off" else entry.id)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CloudStreamProviderSheetRow(
+    label: String,
+    subLabel: String?,
+    isSelected: Boolean,
+    themeAccent: Color,
+    themeOnSurface: Color,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .then(
+                if (isSelected) {
+                    Modifier.background(themeAccent.copy(alpha = 0.16f))
+                } else {
+                    Modifier
+                },
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .background(
+                    if (isSelected) themeAccent.copy(alpha = 0.25f) else themeOnSurface.copy(alpha = 0.08f),
+                    RoundedCornerShape(9.dp),
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (isSelected) Icons.Rounded.PlayArrow else Icons.Rounded.Movie,
+                contentDescription = null,
+                tint = if (isSelected) themeAccent else themeOnSurface.copy(alpha = 0.70f),
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label,
+                color = if (isSelected) themeOnSurface else themeOnSurface.copy(alpha = 0.88f),
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                fontSize = 14.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
             )
-            val isCs3Active = (selectedProviderId != null && selectedProviderId != "off") && entries.isNotEmpty()
-            val selectedEntry = entries.firstOrNull {
-                it.id == selectedProviderId && selectedProviderId != "off"
-            }
-            val pillLabel = when {
-                isCs3Active -> {
-                    if (selectedProviderId == "all") "All CS3"
-                    else selectedEntry?.label
-                        ?: providers.firstOrNull { it.metadata.id.value == selectedProviderId }?.metadata?.name
-                        ?: "CloudStream"
-                }
-                else -> "Extensions"
-            }
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(themeSurface.copy(alpha = 0.92f))
-                    .border(1.2.dp, themeAccent, RoundedCornerShape(20.dp))
-                    .clickable { onMenuExpandedChange(!menuExpanded) }
-                    .padding(horizontal = 11.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Layers,
-                    contentDescription = null,
-                    tint = themeAccent,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
+            if (subLabel != null) {
                 Text(
-                    text = pillLabel,
-                    color = themeOnSurface,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    text = subLabel,
+                    color = themeOnSurface.copy(alpha = 0.55f),
                     fontSize = 12.sp,
-                )
-                Spacer(modifier = Modifier.width(5.dp))
-                Icon(
-                    imageVector = if (menuExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = themeOnSurface.copy(alpha = 0.85f),
-                    modifier = Modifier.size(15.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-        if (menuExpanded) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(themeSurface.copy(alpha = 0.95f))
-                    .border(1.dp, themeAccent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-                    .padding(8.dp),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 280.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    val hasAnyExtensions = entries.isNotEmpty()
-                    val isAllExtensionsSelected = selectedProviderId == "all"
-
-                    if (hasAnyExtensions) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .then(
-                                    if (isAllExtensionsSelected) {
-                                        Modifier.background(themeAccent.copy(alpha = 0.16f))
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                                .clickable {
-                                    if (isAllExtensionsSelected) {
-                                        onProviderSelected("off")
-                                    } else {
-                                        onProviderSelected("all")
-                                    }
-                                }
-                                .padding(horizontal = 7.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (isAllExtensionsSelected) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .background(themeAccent.copy(alpha = 0.25f), RoundedCornerShape(6.dp)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.PlayArrow,
-                                        contentDescription = null,
-                                        tint = themeAccent,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                }
-                            } else {
-                                Box(
-                                    modifier = Modifier.size(22.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Layers,
-                                        contentDescription = null,
-                                        tint = themeOnSurface.copy(alpha = 0.70f),
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.width(7.dp))
-                            Text(
-                                text = "All Extensions",
-                                color = if (isAllExtensionsSelected) themeOnSurface else themeOnSurface.copy(alpha = 0.85f),
-                                fontWeight = if (isAllExtensionsSelected) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 12.sp,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            if (isAllExtensionsSelected) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Check,
-                                    contentDescription = null,
-                                    tint = themeAccent,
-                                    modifier = Modifier.size(15.dp),
-                                )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(14.dp)
-                                        .border(1.2.dp, themeOnSurface.copy(alpha = 0.35f), CircleShape),
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(2.dp))
-                    }
-
-                    if (entries.isNotEmpty()) {
-                        Text(
-                            text = "CLOUDSTREAM",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = themeAccent,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
-                        entries.forEach { entry ->
-                            val isSelected = entry.id == selectedProviderId && selectedProviderId != "off"
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .then(
-                                        if (isSelected) {
-                                            Modifier.background(themeAccent.copy(alpha = 0.16f))
-                                        } else {
-                                            Modifier
-                                        }
-                                    )
-                                    .clickable {
-                                        val next = if (isSelected) "off" else entry.id
-                                        onProviderSelected(next)
-                                    }
-                                    .padding(horizontal = 7.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (isSelected) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(22.dp)
-                                            .background(themeAccent.copy(alpha = 0.25f), RoundedCornerShape(6.dp)),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.PlayArrow,
-                                            contentDescription = null,
-                                            tint = themeAccent,
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                    }
-                                } else {
-                                    Box(
-                                        modifier = Modifier.size(22.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Movie,
-                                            contentDescription = null,
-                                            tint = themeOnSurface.copy(alpha = 0.70f),
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.width(7.dp))
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Text(
-                                        text = entry.label,
-                                        color = if (isSelected) themeOnSurface else themeOnSurface.copy(alpha = 0.85f),
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                        fontSize = 12.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    if (entry.apiClassName != null && entry.pluginName != entry.label) {
-                                        Text(
-                                            text = entry.pluginName,
-                                            color = themeOnSurface.copy(alpha = 0.55f),
-                                            fontSize = 11.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.width(6.dp))
-                                if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Check,
-                                        contentDescription = null,
-                                        tint = themeAccent,
-                                        modifier = Modifier.size(15.dp),
-                                    )
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(14.dp)
-                                            .border(1.2.dp, themeOnSurface.copy(alpha = 0.35f), CircleShape),
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(themeAccent.copy(alpha = 0.18f))
-                            .clickable { onMenuExpandedChange(false) }
-                            .padding(vertical = 7.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "Done",
-                            color = themeAccent,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                        )
-                    }
-                }
-            }
+        if (isSelected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = null,
+                tint = themeAccent,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }

@@ -258,6 +258,10 @@ internal fun mainFloatingNavigationItems(
         FloatingNavigationItem(
             selected = highlightedTab == AppScreenTab.Home,
             onClick = { onTabSelected(AppScreenTab.Home) },
+            onLongPress = {
+                onTabSelected(AppScreenTab.Home)
+                com.nuvio.app.features.home.CloudStreamProviderSheet.show()
+            },
             icon = Icons.Filled.Home,
             label = stringResource(Res.string.compose_nav_home),
         ),
@@ -323,6 +327,10 @@ internal fun MainClassicNavigationBar(
             onClick = { onTabSelected(AppScreenTab.Home) },
             icon = Icons.Filled.Home,
             contentDescription = stringResource(Res.string.compose_nav_home),
+            onLongPress = {
+                onTabSelected(AppScreenTab.Home)
+                com.nuvio.app.features.home.CloudStreamProviderSheet.show()
+            },
         )
         NavItem(
             selected = highlightedTab == AppScreenTab.Search,

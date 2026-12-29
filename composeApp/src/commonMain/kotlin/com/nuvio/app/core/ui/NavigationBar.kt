@@ -3,7 +3,9 @@ package com.nuvio.app.core.ui
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -189,6 +191,7 @@ interface NuvioNavigationBarScope {
         contentDescription: String?,
         modifier: Modifier = Modifier,
         label: String? = null,
+        onLongPress: (() -> Unit)? = null,
     )
 
     @Composable
@@ -219,6 +222,7 @@ private class NuvioNavigationBarScopeImpl(
     private val iconSize = if (compactSize) 24.dp else 28.dp
     private val itemVerticalPadding = if (compactSize) 4.dp else NuvioTokens.Space.s6
 
+    @OptIn(ExperimentalFoundationApi::class)
     @Composable
     override fun NavItem(
         selected: Boolean,
@@ -227,6 +231,7 @@ private class NuvioNavigationBarScopeImpl(
         contentDescription: String?,
         modifier: Modifier,
         label: String?,
+        onLongPress: (() -> Unit)?,
     ) {
         val tokens = MaterialTheme.nuvio
         val palette = MaterialTheme.themePalette
@@ -247,11 +252,17 @@ private class NuvioNavigationBarScopeImpl(
                     .weight(1f)
                     .clip(RoundedCornerShape(NuvioTokens.Radius.full))
                     .background(selectedBgColor)
-                    .selectable(
-                        selected = selected,
-                        enabled = true,
-                        role = Role.Tab,
-                        onClick = onClick,
+                    .then(
+                        if (onLongPress != null) {
+                            Modifier.combinedClickable(onClick = onClick, onLongClick = onLongPress)
+                        } else {
+                            Modifier.selectable(
+                                selected = selected,
+                                enabled = true,
+                                role = Role.Tab,
+                                onClick = onClick,
+                            )
+                        },
                     )
                     .padding(vertical = itemVerticalPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -424,6 +435,7 @@ private class NuvioClassicNavigationBarScopeImpl(
     private val rowScope: androidx.compose.foundation.layout.RowScope,
 ) : NuvioNavigationBarScope {
 
+    @OptIn(ExperimentalFoundationApi::class)
     @Composable
     override fun NavItem(
         selected: Boolean,
@@ -432,6 +444,7 @@ private class NuvioClassicNavigationBarScopeImpl(
         contentDescription: String?,
         modifier: Modifier,
         label: String?,
+        onLongPress: (() -> Unit)?,
     ) {
         val tokens = MaterialTheme.nuvio
         val palette = MaterialTheme.themePalette
@@ -446,11 +459,17 @@ private class NuvioClassicNavigationBarScopeImpl(
                     .fillMaxWidth()
                     .weight(1f, fill = false)
                     .clip(tokens.components.navItemShape)
-                    .selectable(
-                        selected = selected,
-                        enabled = true,
-                        role = Role.Tab,
-                        onClick = onClick,
+                    .then(
+                        if (onLongPress != null) {
+                            Modifier.combinedClickable(onClick = onClick, onLongClick = onLongPress)
+                        } else {
+                            Modifier.selectable(
+                                selected = selected,
+                                enabled = true,
+                                role = Role.Tab,
+                                onClick = onClick,
+                            )
+                        },
                     )
                     .padding(NuvioTokens.Space.s10)
                     .size(tokens.components.navIconSize)

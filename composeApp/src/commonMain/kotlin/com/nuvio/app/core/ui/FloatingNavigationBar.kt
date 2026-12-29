@@ -80,6 +80,7 @@ internal class FloatingNavigationItem(
     val label: String,
     val selected: Boolean,
     val onClick: () -> Unit,
+    val onLongPress: (() -> Unit)? = null,
     val icon: ImageVector? = null,
     val drawable: DrawableResource? = null,
     val content: (@Composable (onClick: () -> Unit, defaultIconColorOverride: Color?) -> Unit)? = null,
@@ -677,7 +678,15 @@ internal suspend fun PointerInputScope.detectJellyTabGestures(
                     val items = currentItems()
                     val logicalIndex = logicalNavIndex(visualIndex, items.size, isRtl())
                     finished = true
-                    items.getOrNull(logicalIndex)?.onClick?.invoke()
+                    val item = items.getOrNull(logicalIndex)
+                    // A held press without a drag is a long press: the item's
+                    // long-press action replaces the click on release.
+                    val heldMs = change.uptimeMillis - down.uptimeMillis
+                    if (!claimed && heldMs >= viewConfiguration.longPressTimeoutMillis && item?.onLongPress != null) {
+                        item.onLongPress.invoke()
+                    } else {
+                        item?.onClick?.invoke()
+                    }
                     change.consume()
                     break
                 }

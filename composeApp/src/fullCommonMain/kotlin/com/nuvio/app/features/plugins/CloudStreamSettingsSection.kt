@@ -1,5 +1,11 @@
 package com.nuvio.app.features.plugins
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -310,8 +317,30 @@ internal fun CloudStreamSettingsSection() {
                     ) {
                         Icon(Icons.Rounded.Edit, contentDescription = copy.editRepositoryContentDescription)
                     }
-                    IconButton(onClick = { CloudStreamRepository.refreshRepository(repository.manifest.sourceUrl) }) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = copy.refreshRepositoryContentDescription)
+                    IconButton(
+                        onClick = { CloudStreamRepository.refreshRepository(repository.manifest.sourceUrl) },
+                        enabled = !repository.isRefreshing,
+                    ) {
+                        val refreshRotation = if (repository.isRefreshing) {
+                            val transition = rememberInfiniteTransition(label = "repo_refresh_spin")
+                            val angle by transition.animateFloat(
+                                initialValue = 0f,
+                                targetValue = 360f,
+                                animationSpec = infiniteRepeatable(
+                                    animation = tween(900, easing = LinearEasing),
+                                    repeatMode = RepeatMode.Restart,
+                                ),
+                                label = "repo_refresh_angle",
+                            )
+                            angle
+                        } else {
+                            0f
+                        }
+                        Icon(
+                            Icons.Rounded.Refresh,
+                            contentDescription = copy.refreshRepositoryContentDescription,
+                            modifier = Modifier.rotate(refreshRotation),
+                        )
                     }
                     IconButton(onClick = { CloudStreamRepository.removeRepository(repository.manifest.sourceUrl) }) {
                         Icon(Icons.Rounded.Delete, contentDescription = copy.removeRepositoryContentDescription)

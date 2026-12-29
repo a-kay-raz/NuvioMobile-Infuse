@@ -1,6 +1,7 @@
 package com.nuvio.app.features.home
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.stopScroll
@@ -68,6 +69,7 @@ import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
+import com.nuvio.app.core.ui.LocalNuvioNavBarScrollState
 import com.nuvio.app.core.ui.DynamicArtworkBackground
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.nuvio
@@ -1783,6 +1785,15 @@ private fun CloudStreamProviderSheetOverlay(
     val themeSurface = MaterialTheme.colorScheme.surface
     val themeOnSurface = MaterialTheme.colorScheme.onSurface
     val bottomOverlayPadding = LocalNuvioBottomNavigationOverlayPadding.current
+    // Follow the adaptive nav bar: as it collapses (labels hidden) the bar
+    // gets shorter, so the sheet slides down with it and stays right above.
+    val navBarLabelTarget = LocalNuvioNavBarScrollState.current?.labelVisibility ?: 1f
+    val navBarLabelVisibility by animateFloatAsState(
+        targetValue = navBarLabelTarget,
+        animationSpec = tween(420),
+        label = "provider_sheet_nav_adaptation",
+    )
+    val navBarCollapseOffset = 16.dp * (1f - navBarLabelVisibility)
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
@@ -1799,7 +1810,7 @@ private fun CloudStreamProviderSheetOverlay(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
-                .padding(bottom = bottomOverlayPadding + 10.dp)
+                .padding(bottom = bottomOverlayPadding - navBarCollapseOffset + 10.dp)
                 .clip(RoundedCornerShape(20.dp))
                 .background(themeSurface.copy(alpha = 0.98f))
                 .border(1.dp, themeAccent.copy(alpha = 0.45f), RoundedCornerShape(20.dp))

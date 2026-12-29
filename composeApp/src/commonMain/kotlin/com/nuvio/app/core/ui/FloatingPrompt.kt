@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -112,6 +113,12 @@ fun NuvioFloatingPrompt(
     val navBarBottom = nuvioBottomNavigationBarInsets()
         .asPaddingValues()
         .calculateBottomPadding()
+    val navLabelTarget = NuvioNavBarScrollStateHolder.state?.labelVisibility ?: 1f
+    val animatedNavLabelVisibility by animateFloatAsState(
+        targetValue = navLabelTarget,
+        animationSpec = tween(420),
+        label = "floating_prompt_nav_adaptation",
+    )
 
     AnimatedVisibility(
         visibleState = visibilityState,
@@ -122,9 +129,12 @@ fun NuvioFloatingPrompt(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                // Clear the expanded floating pill (inset + 14dp margin +
-                // ~64dp bar) with a gap; s72 slid under it.
-                .padding(bottom = navBarBottom + NuvioTokens.Space.s96)
+                // Clear the floating pill (inset + 14dp margin + bar) with a
+                // gap, and slide down with it as the adaptive bar collapses.
+                .padding(
+                    bottom = navBarBottom + NuvioTokens.Space.s96 -
+                        16.dp * (1f - animatedNavLabelVisibility),
+                )
                 .padding(horizontal = tokens.spacing.screenHorizontal)
                 .offset { IntOffset(0, dragOffsetY.value.roundToInt().coerceAtLeast(0)) }
                 .pointerInput(Unit) {

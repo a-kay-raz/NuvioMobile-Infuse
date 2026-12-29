@@ -50,6 +50,14 @@ import org.jetbrains.compose.resources.painterResource
  * Scroll-aware state for the floating navigation bar.
  * Tracks scroll direction and exposes a label visibility fraction (1 = fully visible, 0 = hidden).
  */
+/**
+ * The tabs host registers its scroll state here so overlays rendered outside
+ * the tabs tree (the resume prompt) can follow the adaptive nav bar too.
+ */
+object NuvioNavBarScrollStateHolder {
+    var state: NuvioNavBarScrollState? = null
+}
+
 @Stable
 class NuvioNavBarScrollState {
     /** 1f = labels fully visible (expanded), 0f = labels hidden (collapsed, icons only) */

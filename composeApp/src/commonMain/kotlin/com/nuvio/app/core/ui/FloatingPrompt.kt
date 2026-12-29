@@ -122,7 +122,9 @@ fun NuvioFloatingPrompt(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = navBarBottom + NuvioTokens.Space.s72)
+                // Clear the expanded floating pill (inset + 14dp margin +
+                // ~64dp bar) with a gap; s72 slid under it.
+                .padding(bottom = navBarBottom + NuvioTokens.Space.s96)
                 .padding(horizontal = tokens.spacing.screenHorizontal)
                 .offset { IntOffset(0, dragOffsetY.value.roundToInt().coerceAtLeast(0)) }
                 .pointerInput(Unit) {
